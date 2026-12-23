@@ -6,6 +6,7 @@ Small, read-only plugins that let an agent ask who is long and who is short on H
 | --- | --- | --- |
 | [Hermes Agent](https://github.com/NousResearch/hermes-agent) | [`hermes/pnl-hyperliquid`](hermes/pnl-hyperliquid) | five tools, no key |
 | [Dify](https://github.com/langgenius/dify) | [`dify/pnl_hyperliquid`](dify/pnl_hyperliquid) | the same five tools for agents and workflows, optional key |
+| [LangChain](https://github.com/langchain-ai/langchain) | [`langchain`](langchain) | `PnlToolkit` with the same five tools, optional key |
 | Any Python program | [`core/pnl_hyperliquid.py`](core/pnl_hyperliquid.py) | one file, standard library only |
 
 For Claude Code, Codex, Cursor, Gemini CLI and other tools that speak MCP, use the [PNL trader kit](https://github.com/0motionguy/pnl-trader-kit) instead.
@@ -45,9 +46,10 @@ for trader in book["short"][:3]:
 python core/test_pnl_hyperliquid.py --live
 python hermes/test_plugin.py --live
 pip install -r dify/pnl_hyperliquid/requirements.txt pyyaml && python dify/test_dify.py
+pip install ./langchain && python langchain/test_toolkit.py --live
 ```
 
-The files in `hermes/` and `dify/` carry a copy of `core/pnl_hyperliquid.py`; the tests fail when a copy differs.
+The files in `hermes/`, `dify/` and `langchain/` carry a copy of `core/pnl_hyperliquid.py`; the tests fail when a copy differs.
 
 ## Who makes this
 

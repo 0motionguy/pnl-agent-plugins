@@ -1,0 +1,33 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "langchain-pnl"
+version = "0.1.0"
+description = "LangChain tools for named Hyperliquid traders: who is long or short, leaderboards, open positions. Read only, no key needed."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "PNL", email = "hello@pnl.social" }]
+keywords = ["langchain", "hyperliquid", "crypto", "traders", "positions", "leaderboard", "agents"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+  "Topic :: Office/Business :: Financial",
+]
+dependencies = ["langchain-core>=1.0,<2"]
+
+[project.urls]
+Homepage = "https://pnl.social/agents"
+Documentation = "https://github.com/0motionguy/pnl-agent-plugins/tree/trunk/langchain#readme"
+Source = "https://github.com/0motionguy/pnl-agent-plugins"
+Terms = "https://pnl.social/terms"
+
+[tool.hatch.build.targets.wheel]
+packages = ["langchain_pnl"]
+
+[tool.hatch.build.targets.sdist]
+include = ["langchain_pnl", "README.md", "LICENSE"]
