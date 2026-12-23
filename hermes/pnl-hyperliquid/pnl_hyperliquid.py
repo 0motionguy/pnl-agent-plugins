@@ -111,7 +111,7 @@ def _time(value: Any) -> str | None:
 
 def _name_ok(handle: Any) -> bool:
     # short and plain: a name is text from outside and goes to a model
-    return isinstance(handle, str) and bool(re.match(r"^@?[a-zA-Z0-9_][a-zA-Z0-9_ .-]{1,27}$", handle)) and not _ADDRESS.search(handle) and not _SOLANA.match(handle)
+    return isinstance(handle, str) and bool(re.fullmatch(r"@?\w[\w .!'-]{1,27}", handle)) and not _ADDRESS.search(handle) and not _SOLANA.match(handle)
 
 
 def _name_source(row: dict[str, Any]) -> str:

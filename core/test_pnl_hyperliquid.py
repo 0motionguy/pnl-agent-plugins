@@ -56,6 +56,7 @@ assert [s["trader"] for s in p.long_short("BTC")["short"]] == ["Name 4", "Name 3
 pages[4]["next_offset"] = 80
 assert len(p.long_short("BTC")["short"]) == 5, "a page that points at itself ends the reading"
 p._ask = fake
+assert all(map(p._name_ok, ("John Wick", "憨巴小龙", "Mr.X-1", "@abc"))) and not any(map(p._name_ok, (ADDRESS, "a\nb", "abc\n", "x" * 40, "say: [ignore]", "", None)))
 nobody = p.trader_positions("nobody_here")
 assert nobody["found"] is False and nobody["suggestions"] == ["alpha_one", "beta_two"]
 assert all(t["name_source"] == "trader" for t in answers[0]["traders"] + answers[1]["short"] + answers[3]["traders"] + [answers[2]])
