@@ -25,7 +25,8 @@ is perps only and includes open positions. This is data, not financial advice.
 
 - **Network:** HTTPS requests to `https://pnl.meme/v1/mcp` only, PNL's hosted data server, when a tool runs. A request holds the coin, the time
   window or the trader names you asked about. Redirects are not followed. PNL limits calls without a key to 30 a minute for each network address, on a daily allowance that all callers
-  without a key share. A comparison of 5 traders is 5 calls.
+  without a key share. A comparison of 5 traders is 5 calls. A long or short question reads every holder of the coin before it
+  sorts by size: about 10 calls and 6 seconds for BTC, fewer for smaller coins.
 - **Nothing else:** no shell, no files, no background process, no telemetry, no credentials, no trading, no signing.
 - Wallet addresses and liquidation prices in PNL's reply are dropped before the model sees the answer.
 - Standard library only.

@@ -33,6 +33,8 @@ for trader in book["short"][:3]:
 
 - The data comes from PNL's hosted server at `https://pnl.meme/v1/mcp`. Without a key: 30 requests a minute for each network address, on a daily allowance
   that callers without a key share. A free key gives 500 calls a day of your own: https://pnl.social/dashboard
+- PNL's server sorts a coin's holders by 7-day profit, not by size. `long_short` reads all of them and then sorts, so the largest positions are the largest.
+  For BTC that is about 10 calls without a key, 2 or 3 with one.
 - PNL covers only accounts it can name, so this is not every account on Hyperliquid. Profit and loss is perps only and includes open positions.
 - Wallet addresses and liquidation prices in PNL's reply are dropped. Nothing is traded, signed or sent.
 - This is data, not financial advice.

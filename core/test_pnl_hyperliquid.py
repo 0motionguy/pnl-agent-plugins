@@ -50,6 +50,12 @@ assert answers[1]["coin"] == "BTC" and answers[1]["long_short_ratio"] == 0.33 an
 assert answers[2]["found"] and "older reading" in answers[2]["note"] and answers[2]["positions"][0]["coin"] == "BTC"
 assert answers[3]["not_found"] == ["nobody_here"] and answers[3]["traders"][0]["open_positions"] == ["BTC short"]
 assert answers[4]["days"][0]["volume_usd"] is None
+pages = [{"rows": [row(n + 1, f"Name {n}")], "next_offset": (n + 1) * 20 if n < 4 else None} for n in range(5)]
+p._ask = lambda tool, arguments, key: pages[arguments["offset"] // 20]
+assert [s["trader"] for s in p.long_short("BTC")["short"]] == ["Name 4", "Name 3", "Name 2", "Name 1", "Name 0"], "the largest stands on the last page"
+pages[4]["next_offset"] = 80
+assert len(p.long_short("BTC")["short"]) == 5, "a page that points at itself ends the reading"
+p._ask = fake
 nobody = p.trader_positions("nobody_here")
 assert nobody["found"] is False and nobody["suggestions"] == ["alpha_one", "beta_two"]
 text = json.dumps(answers)
