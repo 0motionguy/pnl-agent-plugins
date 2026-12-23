@@ -34,6 +34,7 @@ Every tool returns JSON. In a workflow, read it from the node's `json` output.
 
 - PNL covers only accounts it can name, so this is not every account on Hyperliquid.
 - Profit and loss is perps only and includes open positions.
+- `name_source` beside each trader says where the name comes from: `trader` (the trader's own profile on the venue, an app or a web3 name), `public list` or `unconfirmed`. A name from a public list is not a statement by that person or company.
 - Wallet addresses and liquidation prices in PNL's reply are dropped before the answer reaches your app.
 - Nothing is traded, signed or sent. This is data, not financial advice.
 

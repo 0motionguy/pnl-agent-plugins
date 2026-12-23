@@ -17,7 +17,8 @@ USER_AGENT = "pnl-agent-plugins/0.1 (+https://github.com/0motionguy/pnl-agent-pl
 WINDOWS = ("24h", "7d", "30d")
 MAX_BYTES = 3_000_000
 MAX_HOLDERS = 500
-NAMED_ONLY = "Ranked among accounts PNL can name, not every account on Hyperliquid. Profit or loss covers perps only and includes open positions."
+NAMES = "name_source says where a name comes from. A name from a public list is not a statement by that person or company."
+NAMED_ONLY = f"Ranked among accounts PNL can name, not every account on Hyperliquid. Profit or loss covers perps only and includes open positions. {NAMES}"
 
 _ADDRESS = re.compile(r"0x[0-9a-f]{4,}|^\d{6,}$|^[0-9a-f]{12,}$", re.I)
 _SOLANA = re.compile(r"^(?=.*\d)[1-9A-HJ-NP-Za-km-z]{24,}$")
@@ -113,6 +114,11 @@ def _name_ok(handle: Any) -> bool:
     return isinstance(handle, str) and bool(re.match(r"^@?[a-zA-Z0-9_][a-zA-Z0-9_ .-]{1,27}$", handle)) and not _ADDRESS.search(handle) and not _SOLANA.match(handle)
 
 
+def _name_source(row: dict[str, Any]) -> str:
+    source = row.get("x_source")
+    return "trader" if source in ("venue_profile", "app_profile", "web3") else "public list" if source == "public_list" else "unconfirmed"
+
+
 def _board(key: str | None, **arguments: Any) -> dict[str, Any]:
     board = _ask("get_leaderboard", {"board": "perps", **arguments}, key)
     rows = [row for row in map(_obj, _list(board.get("rows")))
@@ -167,7 +173,7 @@ def top_traders(window: str = "7d", limit: int = 10, key: str | None = None) -> 
         raise PnlError("Use a limit from 1 to 20.")
     rows = _board(key, window=window, limit=20)["rows"][:limit]
     return {"window": window, "traders": [{
-        "rank": _num(r.get("rank")), "trader": r["handle"], "pnl_usd": _usd(_obj(r.get("pnl")).get(window)),
+        "rank": _num(r.get("rank")), "trader": r["handle"], "name_source": _name_source(r), "pnl_usd": _usd(_obj(r.get("pnl")).get(window)),
         "read_at": _time(r.get("pnl_at")), "open_positions": _holds(r)} for r in rows], "note": NAMED_ONLY}
 
 
@@ -191,17 +197,17 @@ def long_short(coin: str, key: str | None = None) -> dict[str, Any]:
     long_usd, short_usd = (_usd(_obj(cover.get(side)).get("notional_usd")) for side in ("long", "short"))
 
     def side(which: str) -> list[dict[str, Any]]:
-        held = [(name, _obj(r.get("market_position"))) for name, r in holders.items()]
+        held = [(r, _obj(r.get("market_position"))) for r in holders.values()]
         held = sorted((h for h in held if h[1].get("side") == which), key=lambda h: -(_num(h[1].get("notional_usd")) or 0))[:8]
-        return [{"trader": name, "size_usd": _usd(p.get("notional_usd")), "entry_usd": _num(p.get("entry_usd")),
-                 "leverage": _num(p.get("leverage")), "read_at": _time(p.get("observed_at"))} for name, p in held]
+        return [{"trader": r["handle"], "name_source": _name_source(r), "size_usd": _usd(p.get("notional_usd")), "entry_usd": _num(p.get("entry_usd")),
+                 "leverage": _num(p.get("leverage")), "read_at": _time(p.get("observed_at"))} for r, p in held]
 
     longs, shorts = side("long"), side("short")
     return {
         "coin": coin, "read_at": _time(board.get("market_as_of")), "long_usd": long_usd, "short_usd": short_usd,
         "long_short_ratio": round(long_usd / short_usd, 2) if long_usd is not None and short_usd else None,
         "long": longs, "short": shorts,
-        "note": "Positions read in the last 30 minutes. The split covers only the accounts read. The names are the largest positions among the holders PNL can name, up to 8 a side."
+        "note": "Positions read in the last 30 minutes. The split covers only the accounts read. The names are the largest positions among the holders PNL can name, up to 8 a side. " + NAMES
         if longs or shorts or long_usd or short_usd else f"No position in {coin} is held right now. Check the symbol, or ask again later."}
 
 
@@ -213,19 +219,19 @@ def trader_positions(trader: str, key: str | None = None) -> dict[str, Any]:
     # the address is used to ask PNL and for nothing else: it is in no answer
     found = _ask("get_trader", {"id": f"perps:{account}"}, key) if re.match(r"^0x[0-9a-fA-F]{40}$", account) else {}
     if not row or found.get("found") is not True or _obj(found.get("venue")).get("protocol") != "hl":
-        return {"found": False, "suggestions": [r["trader"] for r in top_traders(limit=3, key=key)["traders"]],
+        return {"found": False, "suggestions": [r["trader"] for r in top_traders(limit=20, key=key)["traders"] if r["name_source"] == "trader"][:3],
                 "note": "No named Hyperliquid trader by that name is held. The suggestions are names from this week's leaderboard."}
     record, book = _obj(found.get("account")), _obj(found.get("book"))
     pnl = _obj(record.get("pnl_usd"))
     held = [p for p in map(_obj, _list(found.get("positions"))) if p.get("side") in ("long", "short") and _COIN.match(str(p.get("market")))]
     held.sort(key=lambda p: -(_num(p.get("notional_usd")) or 0))
     return {
-        "found": True, "trader": row["handle"], "rank_7d": _num(row.get("rank")), "record_read_at": _time(record.get("observed_at")),
+        "found": True, "trader": row["handle"], "name_source": _name_source(row), "rank_7d": _num(row.get("rank")), "record_read_at": _time(record.get("observed_at")),
         "account_value_usd": _usd(record.get("portfolio_value_usd")), "pnl_24h_usd": _usd(pnl.get("day")), "pnl_7d_usd": _usd(pnl.get("week")),
         "pnl_30d_usd": _usd(pnl.get("month")), "positions_read_at": _time(book.get("observed_at")), "open_positions": _num(found.get("total_positions")),
         "positions": [{"coin": p["market"], "side": p["side"], "size_usd": _usd(p.get("notional_usd")), "entry_usd": _num(p.get("entry_usd")),
                        "unrealized_pnl_usd": _usd(p.get("unrealized_pnl_usd")), "leverage": _num(p.get("leverage"))} for p in held[:15]],
-        "note": "Largest first, up to 15." if book.get("status") == "fresh" else "This is an older reading and may have changed. Say when it was read."}
+        "note": ("Largest first, up to 15. " if book.get("status") == "fresh" else "This is an older reading and may have changed. Say when it was read. ") + NAMES}
 
 
 def compare_traders(traders: list[str], key: str | None = None) -> dict[str, Any]:
@@ -239,7 +245,7 @@ def compare_traders(traders: list[str], key: str | None = None) -> dict[str, Any
             missing.append(name)
             continue
         pnl = _obj(row.get("pnl"))
-        table.append({"trader": row["handle"], "rank_7d": _num(row.get("rank")), "pnl_24h_usd": _usd(pnl.get("24h")), "pnl_7d_usd": _usd(pnl.get("7d")),
+        table.append({"trader": row["handle"], "name_source": _name_source(row), "rank_7d": _num(row.get("rank")), "pnl_24h_usd": _usd(pnl.get("24h")), "pnl_7d_usd": _usd(pnl.get("7d")),
                       "pnl_30d_usd": _usd(pnl.get("30d")), "read_at": _time(row.get("pnl_at")), "open_positions": _holds(row)})
     return {"traders": table, "not_found": missing, "note": NAMED_ONLY}
 

@@ -6,7 +6,7 @@ identity:
 description:
   human:
     en_US: Named Hyperliquid traders long and short on one coin, largest first, and the split between the two sides.
-  llm: Returns named Hyperliquid traders who are long and who are short on one coin right now, largest first, with size in USD, entry, leverage and read time, and the USD split between the two sides.
+  llm: Returns named Hyperliquid traders who are long and who are short on one coin right now, largest first, with size in USD, entry, leverage and read time, and the USD split between the two sides. A name from a public list is not a statement by that person or company.
 parameters:
 - name: coin
   type: string

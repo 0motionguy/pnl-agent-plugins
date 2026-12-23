@@ -6,7 +6,7 @@ identity:
 description:
   human:
     en_US: 2 to 5 named Hyperliquid traders in one table.
-  llm: Returns 2 to 5 named Hyperliquid traders in one table with perps profit or loss over 24 hours, 7 days and 30 days and their open positions.
+  llm: Returns 2 to 5 named Hyperliquid traders in one table with perps profit or loss over 24 hours, 7 days and 30 days and their open positions. A name from a public list is not a statement by that person or company.
 parameters:
 - name: traders
   type: string

@@ -6,7 +6,7 @@ identity:
 description:
   human:
     en_US: Named Hyperliquid traders ranked by perps profit or loss over 24 hours, 7 days or 30 days.
-  llm: Returns named Hyperliquid traders ranked by perps profit or loss over 24 hours, 7 days or 30 days, each with the time it was read. Only accounts PNL can name are ranked.
+  llm: Returns named Hyperliquid traders ranked by perps profit or loss over 24 hours, 7 days or 30 days, each with the time it was read. Only accounts PNL can name are ranked. A name from a public list is not a statement by that person or company.
 parameters:
 - name: window
   type: select

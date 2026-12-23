@@ -21,6 +21,8 @@ No key, no account, no wallet.
 Every figure carries the time it was read. PNL covers only accounts it can name, so this is not every account on Hyperliquid. Profit and loss
 is perps only and includes open positions. This is data, not financial advice.
 
+`name_source` beside each trader says where the name comes from: `trader` (the trader's own profile on the venue, an app or a web3 name), `public list` or `unconfirmed`. A name from a public list is not a statement by that person or company.
+
 ## What it sends, and what it does not do
 
 - **Network:** HTTPS requests to `https://pnl.meme/v1/mcp` only, PNL's hosted data server, when a tool runs. A request holds the coin, the time

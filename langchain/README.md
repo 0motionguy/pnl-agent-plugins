@@ -40,6 +40,7 @@ agent.invoke({"messages": [("user", "Who is long ETH on Hyperliquid right now, a
   daily allowance that callers without a key share. `long_short` for BTC takes about 10 of them, because it reads every holder before it sorts by size.
 - A free key gives 500 calls a day of your own: https://pnl.social/dashboard. Pass it as `PnlToolkit(pnl_key=...)` or set `PNL_KEY`.
 - PNL covers only accounts it can name, so this is not every account on Hyperliquid. Profit and loss is perps only and includes open positions.
+- `name_source` beside each trader says where the name comes from: `trader` (the trader's own profile on the venue, an app or a web3 name), `public list` or `unconfirmed`. A name from a public list is not a statement by that person or company.
 - Wallet addresses and liquidation prices in PNL's reply are dropped. Nothing is traded or signed. This is data, not financial advice.
 
 Made by the [PNL](https://pnl.social) team, MIT licensed. PNL's server is closed source: [terms](https://pnl.social/terms), [privacy](https://pnl.social/privacy). Questions: hello@pnl.social.

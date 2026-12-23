@@ -13,7 +13,7 @@ NOW = "2026-12-23T15:00:00.000Z"
 
 
 def row(rank, handle, **extra):
-    return {"rank": rank, "handle": handle, "name": handle + " shown", "source": "perps", "actor_id": ADDRESS, "perps": {"protocol": "hl", "passport": ADDRESS},
+    return {"rank": rank, "handle": handle, "name": handle + " shown", "x_source": "web3", "source": "perps", "actor_id": ADDRESS, "perps": {"protocol": "hl", "passport": ADDRESS},
             "pnl_at": NOW, "pnl": {"24h": 1.4, "7d": 2.6, "30d": -3}, "holdings": ["BTC S", "junk"],
             "market_position": {"side": "short", "observed_at": NOW, "notional_usd": 900 + rank, "entry_usd": 5, "leverage": 3, "liquidation_usd": 325777.27}, **extra}
 
@@ -58,6 +58,9 @@ assert len(p.long_short("BTC")["short"]) == 5, "a page that points at itself end
 p._ask = fake
 nobody = p.trader_positions("nobody_here")
 assert nobody["found"] is False and nobody["suggestions"] == ["alpha_one", "beta_two"]
+assert all(t["name_source"] == "trader" for t in answers[0]["traders"] + answers[1]["short"] + answers[3]["traders"] + [answers[2]])
+assert [p._name_source({"x_source": s}) for s in ("venue_profile", "public_list", "terminal", None)] == ["trader", "public list", "unconfirmed", "unconfirmed"]
+assert all("not a statement by that person or company" in a["note"] for a in answers[:4])
 text = json.dumps(answers)
 for secret in (ADDRESS, "325777", "14827", "hidden", "other"):
     assert secret not in text.replace("another", ""), secret

@@ -6,7 +6,7 @@ identity:
 description:
   human:
     en_US: One named Hyperliquid trader's open positions and perps profit or loss.
-  llm: Returns one named Hyperliquid trader's open positions (coin, side, size, entry, leverage) and perps profit or loss over 24 hours, 7 days and 30 days, with the read time.
+  llm: Returns one named Hyperliquid trader's open positions (coin, side, size, entry, leverage) and perps profit or loss over 24 hours, 7 days and 30 days, with the read time. A name from a public list is not a statement by that person or company.
 parameters:
 - name: trader
   type: string

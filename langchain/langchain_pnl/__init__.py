@@ -11,6 +11,7 @@ from . import _pnl_hyperliquid as _pnl
 
 __all__ = ["PnlToolkit"]
 
+_NAMES = " A name from a public list is not a statement by that person or company."
 _NAME = "The trader's name as a leaderboard shows it, with or without the @."
 
 
@@ -37,12 +38,12 @@ class _Market(BaseModel):
 
 _TOOLS: list[tuple[str, Callable[..., dict[str, Any]], str, type[BaseModel]]] = [
     ("pnl_hyperliquid_long_short", _pnl.long_short,
-     "Named Hyperliquid traders long and short on one coin, largest first, with size, entry, leverage and read time, and the USD split between the two sides.", _LongShort),
+     "Named Hyperliquid traders long and short on one coin, largest first, with size, entry, leverage and read time, and the USD split between the two sides." + _NAMES, _LongShort),
     ("pnl_hyperliquid_top_traders", _pnl.top_traders,
-     "Named Hyperliquid traders ranked by perps profit or loss over 24 hours, 7 days or 30 days, each with the time it was read.", _TopTraders),
-    ("pnl_hyperliquid_trader", _pnl.trader_positions, "One named Hyperliquid trader's open positions and profit or loss.", _Trader),
+     "Named Hyperliquid traders ranked by perps profit or loss over 24 hours, 7 days or 30 days, each with the time it was read." + _NAMES, _TopTraders),
+    ("pnl_hyperliquid_trader", _pnl.trader_positions, "One named Hyperliquid trader's open positions and profit or loss." + _NAMES, _Trader),
     ("pnl_hyperliquid_compare", _pnl.compare_traders,
-     "2 to 5 named Hyperliquid traders in one table: profit or loss over 24 hours, 7 days and 30 days, and open positions.", _Compare),
+     "2 to 5 named Hyperliquid traders in one table: profit or loss over 24 hours, 7 days and 30 days, and open positions." + _NAMES, _Compare),
     ("pnl_hyperliquid_market", _pnl.market_days, "Hyperliquid's perps volume, open interest and active traders for each finished UTC day.", _Market),
 ]
 
