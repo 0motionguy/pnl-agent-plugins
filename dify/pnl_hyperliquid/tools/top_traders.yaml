@@ -1,0 +1,45 @@
+identity:
+  name: top_traders
+  author: pnlsocial
+  label:
+    en_US: Hyperliquid leaderboard
+description:
+  human:
+    en_US: Named Hyperliquid traders ranked by perps profit or loss over 24 hours, 7 days or 30 days.
+  llm: Returns named Hyperliquid traders ranked by perps profit or loss over 24 hours, 7 days or 30 days, each with the time it was read. Only accounts PNL can name are ranked.
+parameters:
+- name: window
+  type: select
+  required: false
+  label:
+    en_US: Time window
+  human_description:
+    en_US: Time the ranking covers. 7 days if left out.
+  llm_description: "Time the ranking covers: 24h, 7d or 30d. 7d if left out."
+  form: llm
+  default: 7d
+  options:
+  - value: 24h
+    label:
+      en_US: 24 hours
+  - value: 7d
+    label:
+      en_US: 7 days
+  - value: 30d
+    label:
+      en_US: 30 days
+- name: limit
+  type: number
+  required: false
+  label:
+    en_US: How many
+  human_description:
+    en_US: How many traders, 1 to 20.
+  llm_description: How many traders, 1 to 20. 10 if left out.
+  form: llm
+  min: 1
+  max: 20
+  default: 10
+extra:
+  python:
+    source: tools/top_traders.py

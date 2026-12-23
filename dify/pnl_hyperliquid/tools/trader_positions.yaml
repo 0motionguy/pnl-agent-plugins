@@ -1,0 +1,22 @@
+identity:
+  name: trader_positions
+  author: pnlsocial
+  label:
+    en_US: A trader's open positions
+description:
+  human:
+    en_US: One named Hyperliquid trader's open positions and perps profit or loss.
+  llm: Returns one named Hyperliquid trader's open positions (coin, side, size, entry, leverage) and perps profit or loss over 24 hours, 7 days and 30 days, with the read time.
+parameters:
+- name: trader
+  type: string
+  required: true
+  label:
+    en_US: Trader
+  human_description:
+    en_US: The trader's name as the leaderboard shows it, not a wallet address.
+  llm_description: The trader's name as the leaderboard shows it, with or without the @. Not a wallet address.
+  form: llm
+extra:
+  python:
+    source: tools/trader_positions.py

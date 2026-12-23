@@ -1,0 +1,36 @@
+version: 0.1.0
+type: plugin
+author: pnlsocial
+name: pnl_hyperliquid
+label:
+  en_US: PNL Hyperliquid Traders
+description:
+  en_US: Who is long or short on Hyperliquid, by name. Leaderboards for 24 hours, 7 days and 30 days, a trader's open positions, comparisons, and the exchange's daily volume and open interest. Read only, works without a key.
+icon: icon.png
+created_at: "2026-12-23T00:00:00Z"
+privacy: PRIVACY.md
+repo: https://github.com/0motionguy/pnl-agent-plugins
+contact: hello@pnl.social
+resource:
+  memory: 268435456
+  permission:
+    tool:
+      enabled: true
+plugins:
+  tools:
+  - provider/pnl_hyperliquid.yaml
+meta:
+  version: 0.0.1
+  minimum_dify_version: 1.17.1
+  arch:
+  - amd64
+  - arm64
+  runner:
+    language: python
+    version: '3.12'
+    entrypoint: main
+tags:
+- finance
+network:
+  domains:
+  - pnl.meme

@@ -1,0 +1,30 @@
+identity:
+  author: pnlsocial
+  name: pnl_hyperliquid
+  label:
+    en_US: PNL Hyperliquid Traders
+  description:
+    en_US: Who is long or short on Hyperliquid, by name. Leaderboards for 24 hours, 7 days and 30 days, a trader's open positions, comparisons, and the exchange's daily volume and open interest. Read only, works without a key.
+  icon: icon.png
+  tags:
+  - finance
+credentials_for_provider:
+  pnl_key:
+    type: secret-input
+    required: false
+    label:
+      en_US: PNL key (optional)
+    placeholder:
+      en_US: Leave empty to start
+    help:
+      en_US: Works without a key at 30 requests a minute. A free key gives 500 calls a day of your own.
+    url: https://pnl.social/dashboard
+tools:
+- tools/long_short.yaml
+- tools/top_traders.yaml
+- tools/trader_positions.yaml
+- tools/compare_traders.yaml
+- tools/market_days.yaml
+extra:
+  python:
+    source: provider/pnl_hyperliquid.py

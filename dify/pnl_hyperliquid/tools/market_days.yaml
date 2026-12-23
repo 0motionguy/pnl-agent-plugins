@@ -1,0 +1,30 @@
+identity:
+  name: market_days
+  author: pnlsocial
+  label:
+    en_US: Hyperliquid by day
+description:
+  human:
+    en_US: Hyperliquid's perps volume, open interest and active traders for each finished UTC day.
+  llm: Returns Hyperliquid's perps volume, open interest and active traders for each finished UTC day over 7 or 30 days.
+parameters:
+- name: window
+  type: select
+  required: false
+  label:
+    en_US: Days
+  human_description:
+    en_US: How many days. 7 if left out.
+  llm_description: "How many days: 7d or 30d. 7d if left out."
+  form: llm
+  default: 7d
+  options:
+  - value: 7d
+    label:
+      en_US: 7 days
+  - value: 30d
+    label:
+      en_US: 30 days
+extra:
+  python:
+    source: tools/market_days.py

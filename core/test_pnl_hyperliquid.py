@@ -1,0 +1,93 @@
+"""python core/test_pnl_hyperliquid.py          offline, with planted addresses that must not come out
+python core/test_pnl_hyperliquid.py --live   also asks PNL each question once"""
+import json
+import pathlib
+import re
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).parent))
+import pnl_hyperliquid as p  # noqa: E402
+
+ADDRESS = "0x" + "ab12" * 10
+NOW = "2026-12-23T15:00:00.000Z"
+
+
+def row(rank, handle, **extra):
+    return {"rank": rank, "handle": handle, "name": handle + " shown", "source": "perps", "actor_id": ADDRESS, "perps": {"protocol": "hl", "passport": ADDRESS},
+            "pnl_at": NOW, "pnl": {"24h": 1.4, "7d": 2.6, "30d": -3}, "holdings": ["BTC S", "junk"],
+            "market_position": {"side": "short", "observed_at": NOW, "notional_usd": 900 + rank, "entry_usd": 5, "leverage": 3, "liquidation_usd": 325777.27}, **extra}
+
+
+ROWS = [row(1, "alpha_one"), row(2, "beta_two"), row(3, ADDRESS), row(4, "hidden", unnamed=True), row(5, "pump", source="pump"), row(6, "other", perps={"protocol": "rx"})]
+asked = []
+
+
+def fake(tool, arguments, key):
+    asked.append((tool, arguments, key))
+    if tool == "get_leaderboard":
+        q = arguments.get("q", "").lower()
+        return {"market_as_of": NOW, "rows": [r for r in ROWS if q in r["handle"].lower() or q in r["name"].lower()],
+                "coverage": {"eligible_accounts": 14827, "long": {"notional_usd": 250}, "short": {"notional_usd": 750}}}
+    if tool == "get_trader":
+        return {"found": True, "wallet": ADDRESS, "venue": {"protocol": "hl", "account_id": ADDRESS}, "book": {"status": "stale", "observed_at": NOW}, "total_positions": 1,
+                "account": {"observed_at": NOW, "portfolio_value_usd": 9, "pnl_usd": {"day": 1, "week": 2, "month": 3}},
+                "positions": [{"market": "BTC", "side": "long", "notional_usd": 5, "liquidation_usd": 325777.27}]}
+    return {"as_of": NOW, "days": [{"day": "2026-12-22", "volume_usd": None, "open_interest_usd": 2.2, "active_traders": 3, "builder": ADDRESS}]}
+
+
+def refused(call, *args):
+    try:
+        call(*args)
+    except p.PnlError as error:
+        return str(error)
+    raise AssertionError(f"{call.__name__}{args} was not refused")
+
+
+real, p._ask = p._ask, fake
+answers = [p.top_traders("24h", 5), p.long_short("$bitcoin"), p.trader_positions("@Alpha_One"), p.compare_traders(["alpha_one", "nobody_here"]), p.market_days("7d")]
+assert [t["trader"] for t in answers[0]["traders"]] == ["alpha_one", "beta_two"] and answers[0]["traders"][0]["pnl_usd"] == 1
+assert answers[1]["coin"] == "BTC" and answers[1]["long_short_ratio"] == 0.33 and [s["trader"] for s in answers[1]["short"]] == ["beta_two", "alpha_one"]
+assert answers[2]["found"] and "older reading" in answers[2]["note"] and answers[2]["positions"][0]["coin"] == "BTC"
+assert answers[3]["not_found"] == ["nobody_here"] and answers[3]["traders"][0]["open_positions"] == ["BTC short"]
+assert answers[4]["days"][0]["volume_usd"] is None
+nobody = p.trader_positions("nobody_here")
+assert nobody["found"] is False and nobody["suggestions"] == ["alpha_one", "beta_two"]
+text = json.dumps(answers)
+for secret in (ADDRESS, "325777", "14827", "hidden", "other"):
+    assert secret not in text.replace("another", ""), secret
+assert p._coin("xyz:xyz100") == "xyz:XYZ100" and p._coin("kpepe") == "kPEPE" and p._coin("sol") == "SOL"
+assert "not a wallet address" in refused(p.trader_positions, ADDRESS)
+refused(p.top_traders, "1y"), refused(p.top_traders, "7d", 21), refused(p.compare_traders, ["one"]), refused(p.long_short, "BTC; drop"), refused(p.market_days, "365d")
+p._ask = real
+
+
+# the limit: a short pause is waited out once, a long one becomes a sentence with the seconds
+class Reply:
+    def __init__(self, text, error):
+        self.body = json.dumps({"result": {"isError": error, "content": [{"text": text}]}}).encode()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
+    def read(self, _):
+        return self.body
+
+
+slept, opened, real_sleep = [], p._open, p.time.sleep
+p.time.sleep = slept.append
+replies = [Reply("Too many requests. Retry in 3s. Without a key", True), Reply('{"days": []}', False), Reply("Too many requests. Retry in 44s.", True), Reply("odd", True)]
+p._open = lambda request, timeout: replies.pop(0)
+assert p.market_days()["days"] == [] and slept == [3.5]
+assert "in 44 seconds" in refused(p.market_days) and "Ask again in a minute" in refused(p.market_days) and slept == [3.5] and not replies
+p._open, p.time.sleep = opened, real_sleep
+print("offline: ok")
+
+if "--live" in sys.argv:
+    lead = p.top_traders(limit=2)["traders"]
+    live = [lead, p.long_short("BTC"), p.trader_positions(lead[0]["trader"]), p.compare_traders([t["trader"] for t in lead]), p.market_days()]
+    assert len(lead) == 2 and live[1]["long"] and live[1]["short"] and live[2]["found"] and len(live[3]["traders"]) == 2 and live[4]["days"]
+    assert not re.search(r"0x[0-9a-f]{8}|liquidation", json.dumps(live), re.I)  # a trader may be called 0xSomebody
+    print("live: ok", [len(json.dumps(a)) for a in live], "characters")

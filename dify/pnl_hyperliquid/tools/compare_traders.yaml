@@ -1,0 +1,22 @@
+identity:
+  name: compare_traders
+  author: pnlsocial
+  label:
+    en_US: Compare traders
+description:
+  human:
+    en_US: 2 to 5 named Hyperliquid traders in one table.
+  llm: Returns 2 to 5 named Hyperliquid traders in one table with perps profit or loss over 24 hours, 7 days and 30 days and their open positions.
+parameters:
+- name: traders
+  type: string
+  required: true
+  label:
+    en_US: Traders
+  human_description:
+    en_US: 2 to 5 names as the leaderboard shows them, with commas between.
+  llm_description: 2 to 5 names as the leaderboard shows them, separated by commas.
+  form: llm
+extra:
+  python:
+    source: tools/compare_traders.py
