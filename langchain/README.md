@@ -38,7 +38,7 @@ agent.invoke({"messages": [("user", "Who is long ETH on Hyperliquid right now, a
 
 - Data comes from PNL's hosted server at `https://pnl.meme/v1/mcp` over HTTPS, and from no other host. Without a key: 30 requests a minute for each network address, on a
   daily allowance that callers without a key share. A long or short question usually takes one or two of them for BTC, ETH, SOL or HYPE; a coin with fewer than 8 named traders on one side is read to the end.
-- One name can stand on several accounts. Each account is its own row, and the note says which names are shown more than once.
+- One name can stand on several accounts. In a long or short list each account is its own row, and the note says which names are shown more than once. Asked for one trader or a comparison, the plugin takes the account with the largest open positions and says so.
 - A free key gives 500 calls a day of your own: https://pnl.social/dashboard. Pass it as `PnlToolkit(pnl_key=...)` or set `PNL_KEY`.
 - PNL covers only accounts it can name, so this is not every account on Hyperliquid. Profit and loss is perps only and includes open positions.
 - `name_source` beside each trader says where the name comes from: `trader` (the trader's own profile on the venue, an app or a web3 name), `public list` or `unconfirmed`. A name from a public list is not a statement by that person or company.

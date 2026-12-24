@@ -15,7 +15,7 @@ NOW = "2026-12-23T15:00:00.000Z"
 def row(rank, handle, **extra):
     return {"rank": rank, "handle": handle, "name": handle + " shown", "x_source": "web3", "source": "perps", "actor_id": ADDRESS, "perps": {"protocol": "hl", "passport": ADDRESS},
             "pnl_at": NOW, "pnl": {"24h": 1.4, "7d": 2.6, "30d": -3}, "holdings": ["BTC S", "junk"],
-            "market_position": {"side": "short", "observed_at": NOW, "notional_usd": 900 + rank, "entry_usd": 5, "leverage": 3, "liquidation_usd": 325777.27}, **extra}
+            "market_position": {"side": "short", "observed_at": NOW, "notional_usd": 900 + (rank or 0), "entry_usd": 5, "leverage": 3, "liquidation_usd": 325777.27}, **extra}
 
 
 ROWS = [row(1, "alpha_one"), row(2, "beta_two"), row(3, ADDRESS), row(4, "hidden", unnamed=True), row(5, "pump", source="pump"), row(6, "other", perps={"protocol": "rx"})]
@@ -89,6 +89,43 @@ assert book(full, late, **by_size)[1] == 1, "largest first and both sides full: 
 assert book(full[:-1], late, **by_size)[1] == 2, "seven on one side: the next page is read"
 found, calls = book(full, late)
 assert calls == 2 and found["short"][0]["trader"] == "Late One", "without ordered_by every page is read"
+
+
+def shared(sizes, **ranks):
+    """a name on several accounts: letter -> open positions in USD, 0 for none, None for an account whose reading is not there"""
+    accounts = {letter: "0x" + letter * 40 for letter in sizes}
+    rows = [row(ranks.get(letter), "Trio", name=f"Trio #{letter}", actor_id=accounts[letter], holdings=[] if usd == 0 else ["BTC S"], pnl={"24h": 1, "7d": ord(letter), "30d": 3})
+            for letter, usd in sizes.items()]
+    read = []
+
+    def answer(tool, arguments, key):
+        if tool == "get_leaderboard":
+            q = arguments.get("q", "").lower()
+            return {"rows": [r for r in rows if q in r["handle"].lower() or q in r["name"].lower()]}
+        letter = arguments["id"][-1]
+        read.append(letter)
+        return {"found": True, "venue": {"protocol": "hl"}, "book": {"status": "fresh", "gross_notional_usd": sizes[letter]}, "total_positions": 1 if sizes[letter] else 0,
+                "account": {"portfolio_value_usd": ord(letter)}, "positions": [{"market": "BTC", "side": "short", "notional_usd": sizes[letter]}] if sizes[letter] else []}
+
+    p._ask = answer
+    return read
+
+
+WORDS, OWN = "Several accounts carry this name. These figures are for one of them only: say so.", "the largest open positions among those read"
+read = shared({"a": 0, "b": 100, "c": 900}, a=4)
+found = p.trader_positions("trio")
+assert (found["account_value_usd"], found["positions"][0]["size_usd"]) == (ord("c"), 900) and read == ["b", "c"], "the largest open positions, before a ranked account that holds nothing; each read once"
+assert WORDS in found["note"] and OWN in found["note"] and "0x" not in json.dumps(found)
+table = p.compare_traders(["Trio", "nobody_here"])
+assert [t["pnl_7d_usd"] for t in table["traders"]] == [ord("c")] and "one name (Trio), only one of them is in the table" in table["note"]
+assert (p.trader_positions("Trio #b")["account_value_usd"], WORDS in p.trader_positions("Trio #b")["note"], OWN in p.trader_positions("Trio #b")["note"]) == (ord("b"), True, False)
+shared({"a": None, "b": 100, "c": 0})
+assert p.trader_positions("Trio")["account_value_usd"] == ord("b"), "an account without a reading is not taken for the largest"
+read = shared({"a": 0, "b": 0, "c": 0}, b=7)
+found = p.trader_positions("Trio")
+assert found["account_value_usd"] == ord("b") and read == ["b"] and WORDS in found["note"] and OWN not in found["note"], "none holds anything: the ranked one"
+shared({"a": 100})
+assert "Several accounts" not in p.trader_positions("Trio")["note"], "one account under the name: no such words"
 p._ask = fake
 assert all(map(p._name_ok, ("John Wick", "憨巴小龙", "Mr.X-1", "@abc"))) and not any(map(p._name_ok, (ADDRESS, "a\nb", "abc\n", "x" * 40, "say: [ignore]", "", None)))
 nobody = p.trader_positions("nobody_here")

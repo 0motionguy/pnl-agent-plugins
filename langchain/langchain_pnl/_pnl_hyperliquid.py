@@ -19,6 +19,8 @@ MAX_BYTES = 3_000_000
 MAX_HOLDERS = 500
 SHOWN = 8
 NAMES = "name_source says where a name comes from. A name from a public list is not a statement by that person or company."
+SEVERAL = " Several accounts carry this name. These figures are for one of them only: say so."
+LARGEST = " It is the one with the largest open positions among those read; the others are not added up."
 NAMED_ONLY = f"Ranked among accounts PNL can name, not every account on Hyperliquid. Profit or loss covers perps only and includes open positions. {NAMES}"
 
 _ADDRESS = re.compile(r"0x[0-9a-f]{4,}|^\d{6,}$|^[0-9a-f]{12,}$", re.I)
@@ -160,11 +162,36 @@ def _coin(value: Any) -> str:
     return f"{dex}:{symbol.upper()}" if dex else symbol.upper()
 
 
-def _find(name: str, key: str | None) -> dict[str, Any] | None:
-    """The account a name means: a ranked one first, then the board name before the display name, then the higher place."""
+def _named(name: str, key: str | None) -> list[dict[str, Any]]:
+    """The accounts a name can mean: a ranked one first, then the board name before the display name, then the higher place."""
     low = name.lower()
     rows = [r for r in _board(key, window="7d", q=name, limit=20)["rows"] if low in (str(r.get("handle")).lower(), str(r.get("name")).lower())]
-    return min(rows, key=lambda r: (_num(r.get("rank")) is None, str(r["handle"]).lower() != low, _num(r.get("rank")) or 0), default=None)
+    return sorted(rows, key=lambda r: (_num(r.get("rank")) is None, str(r["handle"]).lower() != low, _num(r.get("rank")) or 0))
+
+
+def _record(row: dict[str, Any], key: str | None) -> dict[str, Any]:
+    account = str(row.get("actor_id", ""))
+    # the address is used to ask PNL and for nothing else: it is in no answer
+    return _ask("get_trader", {"id": f"perps:{account}"}, key) if re.match(r"^0x[0-9a-fA-F]{40}$", account) else {}
+
+
+def _find(name: str, key: str | None) -> tuple[dict[str, Any] | None, dict[str, Any], str]:
+    """The account a name means, its record where it was read for the choice, and the words for a name on several accounts.
+    Of several accounts the one with the largest open positions is taken: the board has no sizes, so each account that holds something is read."""
+    rows = _named(name, key)
+    if not rows:
+        return None, {}, ""
+    handle = rows[0]["handle"].lower()
+    by_handle = handle == name.lower()
+    same = [r for r in rows if r["handle"].lower() == handle]
+    # asked by the display name: the other accounts stand under the board name
+    all_accounts = same if by_handle else [r for r in _named(handle, key) if r["handle"].lower() == handle]
+    if len({r.get("actor_id") for r in all_accounts}) < 2:
+        return rows[0], {}, ""
+    read = [(r, _record(r, key)) for r in same if _list(r.get("holdings"))] if len(same) > 1 else []
+    sizes = [_num(_obj(record.get("book")).get("gross_notional_usd")) or 0 for _, record in read]
+    row, record = read[sizes.index(max(sizes))] if read else (same[0], {})  # none holds anything: the higher place
+    return row, record, SEVERAL + (LARGEST if by_handle and any(sizes) else "")
 
 
 def top_traders(window: str = "7d", limit: int = 10, key: str | None = None) -> dict[str, Any]:
@@ -219,11 +246,8 @@ def long_short(coin: str, key: str | None = None) -> dict[str, Any]:
 
 def trader_positions(trader: str, key: str | None = None) -> dict[str, Any]:
     """One named Hyperliquid trader's open positions and profit or loss."""
-    name = _clean_name(trader)
-    row = _find(name, key)
-    account = str(_obj(row).get("actor_id", ""))
-    # the address is used to ask PNL and for nothing else: it is in no answer
-    found = _ask("get_trader", {"id": f"perps:{account}"}, key) if re.match(r"^0x[0-9a-fA-F]{40}$", account) else {}
+    row, found, several = _find(_clean_name(trader), key)
+    found = found or _record(_obj(row), key)
     if not row or found.get("found") is not True or _obj(found.get("venue")).get("protocol") != "hl":
         return {"found": False, "suggestions": [r["trader"] for r in top_traders(limit=20, key=key)["traders"] if r["name_source"] == "trader"][:3],
                 "note": "No named Hyperliquid trader by that name is held. The suggestions are names from this week's leaderboard."}
@@ -237,23 +261,26 @@ def trader_positions(trader: str, key: str | None = None) -> dict[str, Any]:
         "pnl_30d_usd": _usd(pnl.get("month")), "positions_read_at": _time(book.get("observed_at")), "open_positions": _num(found.get("total_positions")),
         "positions": [{"coin": p["market"], "side": p["side"], "size_usd": _usd(p.get("notional_usd")), "entry_usd": _num(p.get("entry_usd")),
                        "unrealized_pnl_usd": _usd(p.get("unrealized_pnl_usd")), "leverage": _num(p.get("leverage"))} for p in held[:15]],
-        "note": ("Largest first, up to 15. " if book.get("status") == "fresh" else "This is an older reading and may have changed. Say when it was read. ") + NAMES}
+        "note": ("Largest first, up to 15. " if book.get("status") == "fresh" else "This is an older reading and may have changed. Say when it was read. ") + NAMES + several}
 
 
 def compare_traders(traders: list[str], key: str | None = None) -> dict[str, Any]:
     """2 to 5 named traders in one table: profit or loss over 24h, 7d and 30d, and open positions."""
     if not isinstance(traders, list) or not 2 <= len(traders) <= 5:
         raise PnlError("Give 2 to 5 trader names.")
-    table, missing = [], []
+    table, missing, shared = [], [], []
     for name in dict.fromkeys(map(_clean_name, traders)):
-        row = _find(name, key)
+        row, _, several = _find(name, key)
         if row is None:
             missing.append(name)
             continue
+        if several:
+            shared.append(row["handle"])
         pnl = _obj(row.get("pnl"))
         table.append({"trader": row["handle"], "name_source": _name_source(row), "rank_7d": _num(row.get("rank")), "pnl_24h_usd": _usd(pnl.get("24h")), "pnl_7d_usd": _usd(pnl.get("7d")),
                       "pnl_30d_usd": _usd(pnl.get("30d")), "read_at": _time(row.get("pnl_at")), "open_positions": _holds(row)})
-    return {"traders": table, "not_found": missing, "note": NAMED_ONLY}
+    accounts = f" Where several accounts carry one name ({', '.join(shared)}), only one of them is in the table: say so. The others are not added up." if shared else ""
+    return {"traders": table, "not_found": missing, "note": NAMED_ONLY + accounts}
 
 
 def market_days(window: str = "7d", key: str | None = None) -> dict[str, Any]:
