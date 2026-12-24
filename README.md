@@ -36,7 +36,7 @@ for trader in book["short"][:3]:
   that callers without a key share. A free key gives 500 calls a day of your own: https://pnl.social/dashboard
 - PNL's server answers with the largest position first, so `long_short` stops when it has 8 traders a side: usually one or two calls for BTC, ETH, SOL or HYPE.
   A coin with fewer named traders on one side is read to the end.
-- One name can stand on several accounts. In a long or short list each account is its own row, and the note says which names are shown more than once. Asked for one trader or a comparison, the plugin takes the account with the largest open positions and says so.
+- One name can stand on several accounts. In a long or short list each account is its own row, and the note says which names are shown more than once. Asked for one trader or a comparison, the plugin takes one that holds a position before an empty one, then a ranked one, then the one with the larger 7-day result, and says how many accounts carry the name.
 - PNL covers only accounts it can name, so this is not every account on Hyperliquid. Profit and loss is perps only and includes open positions.
 - `name_source` beside each trader says where the name comes from: `trader` (the trader's own profile on the venue, an app or a web3 name), `public list` or `unconfirmed`. A name from a public list is not a statement by that person or company.
 - Wallet addresses and liquidation prices in PNL's reply are dropped. Nothing is traded, signed or sent.
