@@ -10,7 +10,8 @@ Ask who is long Bitcoin on Hyperliquid right now and who is short, and get the t
 2. Open it under Tools and save. The key field can stay empty: PNL answers without a key, at 30 requests a minute for each network address, on a daily
    allowance that callers without a key share.
 3. On Dify Cloud many users share one network address, so add a key there. It is free: https://pnl.social/dashboard gives 500 calls a day of your own.
-4. "Who is long, who is short" reads every holder of the coin before it sorts by size. For BTC that is about 10 calls without a key, 2 or 3 with one.
+4. "Who is long, who is short" usually takes one or two calls for BTC, ETH, SOL or HYPE. A coin with fewer than 8 named traders on one side is read to the end.
+   One name can stand on several accounts: each account is its own row, and the note says which names are shown more than once.
 
 ## Required APIs and credentials
 

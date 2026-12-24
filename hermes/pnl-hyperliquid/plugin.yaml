@@ -1,7 +1,7 @@
 name: pnl-hyperliquid
 label: PNL Hyperliquid Traders
 kind: standalone
-version: "0.1.3"
+version: "0.1.4"
 manifest_version: 2
 api_version: 1
 requires_hermes: ">=1.0.5"

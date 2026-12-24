@@ -34,8 +34,9 @@ for trader in book["short"][:3]:
 
 - The data comes from PNL's hosted server at `https://pnl.meme/v1/mcp`. Without a key: 30 requests a minute for each network address, on a daily allowance
   that callers without a key share. A free key gives 500 calls a day of your own: https://pnl.social/dashboard
-- PNL's server sorts a coin's holders by 7-day profit, not by size. `long_short` reads all of them and then sorts, so the largest positions are the largest.
-  For BTC that is about 10 calls without a key, 2 or 3 with one.
+- PNL's server answers with the largest position first, so `long_short` stops when it has 8 traders a side: usually one or two calls for BTC, ETH, SOL or HYPE.
+  A coin with fewer named traders on one side is read to the end.
+- One name can stand on several accounts. Each account is its own row, and the note says which names are shown more than once.
 - PNL covers only accounts it can name, so this is not every account on Hyperliquid. Profit and loss is perps only and includes open positions.
 - `name_source` beside each trader says where the name comes from: `trader` (the trader's own profile on the venue, an app or a web3 name), `public list` or `unconfirmed`. A name from a public list is not a statement by that person or company.
 - Wallet addresses and liquidation prices in PNL's reply are dropped. Nothing is traded, signed or sent.

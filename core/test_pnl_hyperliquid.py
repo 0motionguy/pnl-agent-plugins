@@ -27,7 +27,7 @@ def fake(tool, arguments, key):
     if tool == "get_leaderboard":
         q = arguments.get("q", "").lower()
         return {"market_as_of": NOW, "rows": [r for r in ROWS if q in r["handle"].lower() or q in r["name"].lower()],
-                "coverage": {"eligible_accounts": 14827, "long": {"notional_usd": 250}, "short": {"notional_usd": 750}}}
+                "coverage": {"eligible_accounts": 70000, "long": {"notional_usd": 250}, "short": {"notional_usd": 750}}}
     if tool == "get_trader":
         return {"found": True, "wallet": ADDRESS, "venue": {"protocol": "hl", "account_id": ADDRESS}, "book": {"status": "stale", "observed_at": NOW}, "total_positions": 1,
                 "account": {"observed_at": NOW, "portfolio_value_usd": 9, "pnl_usd": {"day": 1, "week": 2, "month": 3}},
@@ -55,6 +55,40 @@ p._ask = lambda tool, arguments, key: pages[arguments["offset"] // 20]
 assert [s["trader"] for s in p.long_short("BTC")["short"]] == ["Name 4", "Name 3", "Name 2", "Name 1", "Name 0"], "the largest stands on the last page"
 pages[4]["next_offset"] = 80
 assert len(p.long_short("BTC")["short"]) == 5, "a page that points at itself ends the reading"
+
+
+def holder(account, handle, side, size):
+    return row(0, handle, id=account, market_position={"side": side, "observed_at": NOW, "notional_usd": size, "entry_usd": 5, "leverage": 3})
+
+
+def book(*pages, **extra):
+    """long_short over these pages; also how many of them it asked for"""
+    calls = []
+
+    def answer(tool, arguments, key):
+        calls.append(arguments["offset"])
+        place = arguments["offset"] // 20
+        return {"rows": pages[place], "next_offset": (place + 1) * 20 if place + 1 < len(pages) else None, **extra}
+
+    p._ask = answer
+    return p.long_short("BTC"), len(calls)
+
+
+by_size = {"ordered_by": "position_size"}
+twins = [holder("a", "Twin", "short", 900), holder("b", "Single", "short", 500), holder("c", "Twin", "short", 100)]
+found, _ = book(twins, **by_size)
+assert [(s["trader"], s["size_usd"]) for s in found["short"]] == [("Twin", 900), ("Single", 500), ("Twin", 100)], "two accounts with one name stay two rows"
+assert "one of several accounts under this name: Twin." in found["note"] and "Single" not in found["note"]
+assert "several accounts" not in book(twins[:2], **by_size)[0]["note"]
+assert "this name: Twin." in book([twins[0], holder("d", "Twin", "long", 50)], **by_size)[0]["note"], "the same name on both sides counts too"
+unnumbered = [{k: v for k, v in r.items() if k != "id"} for r in twins]
+assert len(book(unnumbered)[0]["short"]) == 2, "without an id the name is the key"
+full = [holder(f"{side}{n}", f"{side} {n}", side, 1000 - n) for n in range(8) for side in ("long", "short")]
+late = [holder("late", "Late One", "short", 5000)]
+assert book(full, late, **by_size)[1] == 1, "largest first and both sides full: one call"
+assert book(full[:-1], late, **by_size)[1] == 2, "seven on one side: the next page is read"
+found, calls = book(full, late)
+assert calls == 2 and found["short"][0]["trader"] == "Late One", "without ordered_by every page is read"
 p._ask = fake
 assert all(map(p._name_ok, ("John Wick", "憨巴小龙", "Mr.X-1", "@abc"))) and not any(map(p._name_ok, (ADDRESS, "a\nb", "abc\n", "x" * 40, "say: [ignore]", "", None)))
 nobody = p.trader_positions("nobody_here")
@@ -63,7 +97,7 @@ assert all(t["name_source"] == "trader" for t in answers[0]["traders"] + answers
 assert [p._name_source({"x_source": s}) for s in ("venue_profile", "public_list", "terminal", None)] == ["trader", "public list", "unconfirmed", "unconfirmed"]
 assert all("not a statement by that person or company" in a["note"] for a in answers[:4])
 text = json.dumps(answers)
-for secret in (ADDRESS, "325777", "14827", "hidden", "other"):
+for secret in (ADDRESS, "325777", "70000", "hidden", "other"):
     assert secret not in text.replace("another", ""), secret
 assert p._coin("xyz:xyz100") == "xyz:XYZ100" and p._coin("kpepe") == "kPEPE" and p._coin("sol") == "SOL"
 assert "not a wallet address" in refused(p.trader_positions, ADDRESS)

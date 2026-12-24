@@ -21,14 +21,16 @@ No key, no account, no wallet.
 Every figure carries the time it was read. PNL covers only accounts it can name, so this is not every account on Hyperliquid. Profit and loss
 is perps only and includes open positions. This is data, not financial advice.
 
+One name can stand on several accounts. Each account is its own row, and the note says which names are shown more than once.
+
 `name_source` beside each trader says where the name comes from: `trader` (the trader's own profile on the venue, an app or a web3 name), `public list` or `unconfirmed`. A name from a public list is not a statement by that person or company.
 
 ## What it sends, and what it does not do
 
 - **Network:** HTTPS requests to `https://pnl.meme/v1/mcp` only, PNL's hosted data server, when a tool runs. A request holds the coin, the time
   window or the trader names you asked about. Redirects are not followed. PNL limits calls without a key to 30 a minute for each network address, on a daily allowance that all callers
-  without a key share. A comparison of 5 traders is 5 calls. A long or short question reads every holder of the coin before it
-  sorts by size: about 10 calls and 6 seconds for BTC, fewer for smaller coins.
+  without a key share. A comparison of 5 traders is 5 calls. A long or short question is usually one or two calls for BTC, ETH, SOL or HYPE;
+  a coin with fewer than 8 named traders on one side is read to the end.
 - **Nothing else:** no shell, no files, no background process, no telemetry, no credentials, no trading, no signing.
 - Wallet addresses and liquidation prices in PNL's reply are dropped before the model sees the answer.
 - Standard library only.

@@ -17,6 +17,7 @@ USER_AGENT = "pnl-agent-plugins/0.1 (+https://github.com/0motionguy/pnl-agent-pl
 WINDOWS = ("24h", "7d", "30d")
 MAX_BYTES = 3_000_000
 MAX_HOLDERS = 500
+SHOWN = 8
 NAMES = "name_source says where a name comes from. A name from a public list is not a statement by that person or company."
 NAMED_ONLY = f"Ranked among accounts PNL can name, not every account on Hyperliquid. Profit or loss covers perps only and includes open positions. {NAMES}"
 
@@ -180,34 +181,39 @@ def top_traders(window: str = "7d", limit: int = 10, key: str | None = None) -> 
 def long_short(coin: str, key: str | None = None) -> dict[str, Any]:
     """Named traders long and short on one coin, largest first, and the split between the two sides."""
     coin = _coin(coin)
-    # PNL sorts holders by 7-day profit, so a large position with a bad week stands on the last page: read all pages, then sort by size.
-    # 20 rows a call without a key (about 10 calls for BTC), 100 with one.
+    # PNL answers with the largest position first (ordered_by: position_size), so the reading ends when both sides are full.
+    # An answer without that word may hold the largest on its last page: then every page is read before the sort.
     board: dict[str, Any] = {}
     holders: dict[str, dict[str, Any]] = {}
+
+    def side(which: str) -> list[dict[str, Any]]:
+        held = [(r, _obj(r.get("market_position"))) for r in holders.values()]
+        held = sorted((h for h in held if h[1].get("side") == which), key=lambda h: -(_num(h[1].get("notional_usd")) or 0))[:SHOWN]
+        return [{"trader": r["handle"], "name_source": _name_source(r), "size_usd": _usd(p.get("notional_usd")), "entry_usd": _num(p.get("entry_usd")),
+                 "leverage": _num(p.get("leverage")), "read_at": _time(p.get("observed_at"))} for r, p in held]
+
     offset = 0
     while offset < MAX_HOLDERS:
         page = _board(key, window="7d", market=coin, limit=100, offset=offset)
         board = board or page
-        holders.update({r["handle"]: r for r in page["rows"]})
+        holders.update({str(r.get("id") or r["handle"]): r for r in page["rows"]})  # by account: one name can stand on several
+        if page.get("ordered_by") == "position_size" and len(side("long")) == len(side("short")) == SHOWN:
+            break
         following = _num(page.get("next_offset"))
         if following is None or following <= offset:
             break
         offset = int(following)
     cover = _obj(board.get("coverage"))
-    long_usd, short_usd = (_usd(_obj(cover.get(side)).get("notional_usd")) for side in ("long", "short"))
-
-    def side(which: str) -> list[dict[str, Any]]:
-        held = [(r, _obj(r.get("market_position"))) for r in holders.values()]
-        held = sorted((h for h in held if h[1].get("side") == which), key=lambda h: -(_num(h[1].get("notional_usd")) or 0))[:8]
-        return [{"trader": r["handle"], "name_source": _name_source(r), "size_usd": _usd(p.get("notional_usd")), "entry_usd": _num(p.get("entry_usd")),
-                 "leverage": _num(p.get("leverage")), "read_at": _time(p.get("observed_at"))} for r, p in held]
-
+    long_usd, short_usd = (_usd(_obj(cover.get(which)).get("notional_usd")) for which in ("long", "short"))
     longs, shorts = side("long"), side("short")
+    names = [t["trader"] for t in longs + shorts]
+    several = [name for name in dict.fromkeys(names) if names.count(name) > 1]
+    accounts = f"Shown more than once, each row one of several accounts under this name: {', '.join(several)}. " if several else ""
     return {
         "coin": coin, "read_at": _time(board.get("market_as_of")), "long_usd": long_usd, "short_usd": short_usd,
         "long_short_ratio": round(long_usd / short_usd, 2) if long_usd is not None and short_usd else None,
         "long": longs, "short": shorts,
-        "note": "Positions read in the last 30 minutes. The split covers only the accounts read. The names are the largest positions among the holders PNL can name, up to 8 a side. " + NAMES
+        "note": "Positions read in the last 30 minutes. The split covers only the accounts read. The names are the largest positions among the holders PNL can name, up to 8 a side. " + accounts + NAMES
         if longs or shorts or long_usd or short_usd else f"No position in {coin} is held right now. Check the symbol, or ask again later."}
 
 
