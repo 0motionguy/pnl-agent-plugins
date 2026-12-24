@@ -21,7 +21,7 @@ No key, no account, no wallet.
 Every figure carries the time it was read. PNL covers only accounts it can name, so this is not every account on Hyperliquid. Profit and loss
 is perps only and includes open positions. This is data, not financial advice.
 
-One name can stand on several accounts. In a long or short list each account is its own row, and the note says which names are shown more than once. Asked for one trader or a comparison, the plugin takes one that holds a position before an empty one, then a ranked one, then the one with the larger 7-day result, and says how many accounts carry the name.
+One name can stand on several accounts. In a long or short list each account is its own row, and the note says so. Asked for one trader or a comparison, the plugin takes, among the accounts with the same X name, one that holds a position before an empty one, then a ranked one, then the one with the larger 7-day result, and says that several accounts carry the name.
 
 `name_source` beside each trader says where the name comes from: `trader` (the trader's own profile on the venue, an app or a web3 name), `public list` or `unconfirmed`. A name from a public list is not a statement by that person or company.
 

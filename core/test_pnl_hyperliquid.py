@@ -78,9 +78,9 @@ by_size = {"ordered_by": "position_size"}
 twins = [holder("a", "Twin", "short", 900), holder("b", "Single", "short", 500), holder("c", "Twin", "short", 100)]
 found, _ = book(twins, **by_size)
 assert [(s["trader"], s["size_usd"]) for s in found["short"]] == [("Twin", 900), ("Single", 500), ("Twin", 100)], "two accounts with one name stay two rows"
-assert "one of several accounts under this name: Twin." in found["note"] and "Single" not in found["note"]
+assert "each row is one of several accounts under this name" in found["note"] and "Twin" not in found["note"], "said without the name"
 assert "several accounts" not in book(twins[:2], **by_size)[0]["note"]
-assert "this name: Twin." in book([twins[0], holder("d", "Twin", "long", 50)], **by_size)[0]["note"], "the same name on both sides counts too"
+assert "several accounts" in book([twins[0], holder("d", "Twin", "long", 50)], **by_size)[0]["note"], "the same name on both sides counts too"
 unnumbered = [{k: v for k, v in r.items() if k != "id"} for r in twins]
 assert len(book(unnumbered)[0]["short"]) == 2, "without an id the name is the key"
 full = [holder(f"{side}{n}", f"{side} {n}", side, 1000 - n) for n in range(8) for side in ("long", "short")]
@@ -92,14 +92,15 @@ assert calls == 2 and found["short"][0]["trader"] == "Late One", "without ordere
 
 
 def shared(*accounts):
-    """a board with these rows only: (letter, rank, 7-day result, holds something, name, display name); returns the accounts asked for"""
-    rows = [row(rank, name, name=display, actor_id="0x" + letter * 40, holdings=["BTC S"] if holds else [], pnl={"24h": 0, "7d": week, "30d": 0})
-            for letter, rank, week, holds, name, display in accounts]
+    """a board with these rows only: (letter, rank, 7-day result, holds something, name, display name, other fields); returns the accounts asked for"""
+    rows = [row(rank, name, **{"name": display, "x": "one_person", "actor_id": "0x" + letter * 40, "holdings": ["BTC S"] if holds else [], "pnl": {"24h": 0, "7d": week, "30d": 0}, **dict(*more)})
+            for letter, rank, week, holds, name, display, *more in accounts]
     read = []
 
     def answer(tool, arguments, key):
         if tool == "get_leaderboard":
             q = arguments.get("q", "").lower()
+            assert not q or arguments["limit"] == 100, "a name can stand on more than 20 accounts"
             return {"rows": [r for r in rows if q in r["handle"].lower() or q in r["name"].lower()]}
         read.append(arguments["id"][-1])
         return {"found": True, "venue": {"protocol": "hl"}, "book": {"status": "fresh"}, "total_positions": 0}
@@ -109,6 +110,7 @@ def shared(*accounts):
 
 
 # three accounts under one name
+SEVERAL = " Several accounts carry this name. These figures are for one of them only: say so. The leaderboard and the long or short list can show another of them."
 for accounts, wanted, why in [
         ([("1", None, 0, False), ("2", None, -300, True), ("3", None, -900, True)], "3", "the larger week among those that hold"),
         ([("1", 4, 0, False), ("2", None, -300, True), ("3", None, 0, False)], "2", "a ranked account that holds nothing gives way"),
@@ -117,13 +119,26 @@ for accounts, wanted, why in [
     read = shared(*[(*account, "Trio", f"Trio #{account[0]}") for account in accounts])
     found = p.trader_positions("trio")
     assert read == [wanted] and "0x" not in json.dumps(found), why
-    assert " 3 accounts carry this name. These figures are for one of them only: say so." in found["note"], why
+    assert SEVERAL in found["note"] and "Trio" not in found["note"], why
     assert p.trader_positions("Trio #1")["note"] == found["note"] and read == [wanted, wanted], "asked by a display name: the same account"
     table = p.compare_traders(["Trio", "nobody_here"])
-    assert table["traders"][0]["pnl_7d_usd"] == next(a[2] for a in accounts if a[0] == wanted) and "carry one name (Trio), only one of them is in the table" in table["note"]
+    assert table["traders"][0]["pnl_7d_usd"] == next(a[2] for a in accounts if a[0] == wanted) and "only one of them is in the table; the leaderboard and" in table["note"] and "Trio" not in table["note"]
+# a ranked trader who holds nothing is not answered with somebody else's position, nor with one that is not surely there
+for fields, why in [({"x": None}, "a stranger without an X"), ({"x": "another_person"}, "a stranger with another X"),
+                    ({"perps": {"protocol": "hl", "eligibility": "suspect"}}, "an account PNL's check doubts"),
+                    ({"perps": {"protocol": "hl", "book": {"status": "failed", "count": 1}}}, "a failed reading")]:
+    read = shared(("1", 4, 900, False, "Trio", "Trio #1"), ("2", None, -300, True, "Trio", "Trio #2", fields))
+    assert SEVERAL in p.trader_positions("Trio")["note"] and read == ["1"], why
+    assert p.compare_traders(["Trio", "nobody_here"])["traders"][0]["pnl_7d_usd"] == 900, why
+read = shared(("1", 4, 900, False, "Trio", "Trio #1"), ("2", None, -300, True, "Trio", "Trio #2", {"x": "One_Person"}))
+assert p.trader_positions("Trio")["found"] and read == ["2"], "the same X in other letters is the same person"
 read = shared(("1", 11, 0, False, "flat_one", "Flat"), ("2", None, 900, True, "copycat", "flat_one"))
 assert p.trader_positions("flat_one")["trader"] == "flat_one" and read == ["1"], "a display name does not take over a board name"
 assert "accounts carry this name" not in p.trader_positions("flat_one")["note"], "one account under the name: no such words"
+shared(("1", 14, 5, True, "ranked_one", "wave"), ("2", None, 1, True, "wave", "wave"))
+found, table = p.trader_positions("wave"), p.compare_traders(["wave", "nobody_here"])
+assert found["trader"] == table["traders"][0]["trader"] == "ranked_one" and all(p.OTHER in a["note"] and "wave" not in a["note"] for a in (found, table)), "the asked name is somebody's own"
+assert p.OTHER not in p.trader_positions("ranked_one")["note"]
 p._ask = fake
 assert all(map(p._name_ok, ("John Wick", "憨巴小龙", "Mr.X-1", "@abc"))) and not any(map(p._name_ok, (ADDRESS, "a\nb", "abc\n", "x" * 40, "say: [ignore]", "", None)))
 nobody = p.trader_positions("nobody_here")

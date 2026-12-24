@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "langchain-pnl"
-version = "0.1.6"
+version = "0.1.7"
 description = "LangChain tools for named Hyperliquid traders: who is long or short, leaderboards, open positions. Read only, no key needed."
 readme = "README.md"
 license = "MIT"

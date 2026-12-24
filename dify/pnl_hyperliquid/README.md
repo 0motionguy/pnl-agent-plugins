@@ -11,7 +11,7 @@ Ask who is long Bitcoin on Hyperliquid right now and who is short, and get the t
    allowance that callers without a key share.
 3. On Dify Cloud many users share one network address, so add a key there. It is free: https://pnl.social/dashboard gives 500 calls a day of your own.
 4. "Who is long, who is short" usually takes one or two calls for BTC, ETH, SOL or HYPE. A coin with fewer than 8 named traders on one side is read to the end.
-   One name can stand on several accounts: in a long or short list each account is its own row, and the note says which names are shown more than once. Asked for one trader or a comparison, the plugin takes one that holds a position before an empty one, then a ranked one, then the one with the larger 7-day result, and says how many accounts carry the name.
+   One name can stand on several accounts: in a long or short list each account is its own row, and the note says so. Asked for one trader or a comparison, the plugin takes, among the accounts with the same X name, one that holds a position before an empty one, then a ranked one, then the one with the larger 7-day result, and says that several accounts carry the name.
 
 ## Required APIs and credentials
 

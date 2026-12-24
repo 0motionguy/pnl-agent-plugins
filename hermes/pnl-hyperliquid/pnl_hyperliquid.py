@@ -19,6 +19,8 @@ MAX_BYTES = 3_000_000
 MAX_HOLDERS = 500
 SHOWN = 8
 NAMES = "name_source says where a name comes from. A name from a public list is not a statement by that person or company."
+# no name stands in a note: a trader writes it, and a note is read as an instruction
+OTHER = " Another account has an asked name as its own name: say which trader the answer is for."
 NAMED_ONLY = f"Ranked among accounts PNL can name, not every account on Hyperliquid. Profit or loss covers perps only and includes open positions. {NAMES}"
 
 _ADDRESS = re.compile(r"0x[0-9a-f]{4,}|^\d{6,}$|^[0-9a-f]{12,}$", re.I)
@@ -163,29 +165,37 @@ def _coin(value: Any) -> str:
 def _named(name: str, key: str | None) -> list[dict[str, Any]]:
     """The accounts a name can mean: a ranked one first, then the board name before the display name, then the higher place."""
     low = name.lower()
-    rows = [r for r in _board(key, window="7d", q=name, limit=20)["rows"] if low in (str(r.get("handle")).lower(), str(r.get("name")).lower())]
+    rows = [r for r in _board(key, window="7d", q=name, limit=100)["rows"] if low in (str(r.get("handle")).lower(), str(r.get("name")).lower())]
     return sorted(rows, key=lambda r: (_num(r.get("rank")) is None, str(r["handle"]).lower() != low, _num(r.get("rank")) or 0))
 
 
-def _find(name: str, key: str | None) -> tuple[dict[str, Any] | None, int]:
-    """The account a name means, and how many accounts carry its board name. The trader is chosen first (_named),
-    then among that trader's accounts one that holds something, a ranked one, the larger week up or down."""
+def _find(name: str, key: str | None) -> tuple[dict[str, Any] | None, bool, bool]:
+    """The account a name means, whether several accounts carry its board name, and whether the asked name is another account's board name.
+    The trader is chosen first (_named). Then among the accounts of that same person (same board name and same X: a list's label can equal
+    a stranger's X name) one that holds something, a ranked one, the larger week up or down."""
     rows = _named(name, key)
     if not rows:
-        return None, 0
+        return None, False, False
     first, handle = rows[0], rows[0]["handle"].lower()
+    other = handle != name.lower() and any(r["handle"].lower() == name.lower() for r in rows)
     if handle != name.lower():  # asked by the display name: the other accounts stand under the board name
         try:
             rows = _named(first["handle"], key)
         except PnlError:  # the trader found is answered all the same
             pass
-    same = [r for r in rows if r["handle"].lower() == handle] or [first]
+    same = [r for r in rows if r["handle"].lower() == handle]
+
+    def who(r: dict[str, Any]) -> str:
+        return str(r.get("x") or "").lower()
 
     def order(r: dict[str, Any]) -> tuple[bool, bool, float, float]:
-        holds = bool(_holds(r)) or (_num(_obj(_obj(r.get("perps")).get("book")).get("count")) or 0) > 0
+        perps = _obj(r.get("perps"))
+        book = _obj(perps.get("book"))
+        # a failed reading, or an account PNL's own check doubts, counts as holding nothing
+        holds = perps.get("eligibility") != "suspect" and book.get("status") != "failed" and (bool(_holds(r)) or (_num(book.get("count")) or 0) > 0)
         return not holds, _num(r.get("rank")) is None, _num(r.get("rank")) or 0, -abs(_num(_obj(r.get("pnl")).get("7d")) or 0)
 
-    return min(same, key=order), len({r.get("actor_id") for r in same})
+    return min((r for r in same if who(r) == who(first)), key=order, default=first), len({r.get("actor_id") for r in same}) > 1, other
 
 
 def top_traders(window: str = "7d", limit: int = 10, key: str | None = None) -> dict[str, Any]:
@@ -227,9 +237,8 @@ def long_short(coin: str, key: str | None = None) -> dict[str, Any]:
     cover = _obj(board.get("coverage"))
     long_usd, short_usd = (_usd(_obj(cover.get(which)).get("notional_usd")) for which in ("long", "short"))
     longs, shorts = side("long"), side("short")
-    names = [t["trader"] for t in longs + shorts]
-    several = [name for name in dict.fromkeys(names) if names.count(name) > 1]
-    accounts = f"Shown more than once, each row one of several accounts under this name: {', '.join(several)}. " if several else ""
+    several = len({t["trader"] for t in longs + shorts}) < len(longs + shorts)
+    accounts = "Where a name is shown more than once, each row is one of several accounts under this name. " if several else ""
     return {
         "coin": coin, "read_at": _time(board.get("market_as_of")), "long_usd": long_usd, "short_usd": short_usd,
         "long_short_ratio": round(long_usd / short_usd, 2) if long_usd is not None and short_usd else None,
@@ -240,7 +249,7 @@ def long_short(coin: str, key: str | None = None) -> dict[str, Any]:
 
 def trader_positions(trader: str, key: str | None = None) -> dict[str, Any]:
     """One named Hyperliquid trader's open positions and profit or loss."""
-    row, accounts = _find(_clean_name(trader), key)
+    row, several, other = _find(_clean_name(trader), key)
     account = str(_obj(row).get("actor_id", ""))
     # the address is used to ask PNL and for nothing else: it is in no answer
     found = _ask("get_trader", {"id": f"perps:{account}"}, key) if re.match(r"^0x[0-9a-fA-F]{40}$", account) else {}
@@ -258,26 +267,26 @@ def trader_positions(trader: str, key: str | None = None) -> dict[str, Any]:
         "positions": [{"coin": p["market"], "side": p["side"], "size_usd": _usd(p.get("notional_usd")), "entry_usd": _num(p.get("entry_usd")),
                        "unrealized_pnl_usd": _usd(p.get("unrealized_pnl_usd")), "leverage": _num(p.get("leverage"))} for p in held[:15]],
         "note": ("Largest first, up to 15. " if book.get("status") == "fresh" else "This is an older reading and may have changed. Say when it was read. ") + NAMES
-        + (f" {accounts} accounts carry this name. These figures are for one of them only: say so." if accounts > 1 else "")}
+        + (" Several accounts carry this name. These figures are for one of them only: say so. The leaderboard and the long or short list can show another of them." if several else "")
+        + (OTHER if other else "")}
 
 
 def compare_traders(traders: list[str], key: str | None = None) -> dict[str, Any]:
     """2 to 5 named traders in one table: profit or loss over 24h, 7d and 30d, and open positions."""
     if not isinstance(traders, list) or not 2 <= len(traders) <= 5:
         raise PnlError("Give 2 to 5 trader names.")
-    table, missing, shared = [], [], []
+    table, missing, any_several, any_other = [], [], False, False
     for name in dict.fromkeys(map(_clean_name, traders)):
-        row, accounts = _find(name, key)
+        row, several, other = _find(name, key)
         if row is None:
             missing.append(name)
             continue
-        if accounts > 1:
-            shared.append(row["handle"])
+        any_several, any_other = any_several or several, any_other or other
         pnl = _obj(row.get("pnl"))
         table.append({"trader": row["handle"], "name_source": _name_source(row), "rank_7d": _num(row.get("rank")), "pnl_24h_usd": _usd(pnl.get("24h")), "pnl_7d_usd": _usd(pnl.get("7d")),
                       "pnl_30d_usd": _usd(pnl.get("30d")), "read_at": _time(row.get("pnl_at")), "open_positions": _holds(row)})
-    several = f" Where several accounts carry one name ({', '.join(shared)}), only one of them is in the table." if shared else ""
-    return {"traders": table, "not_found": missing, "note": NAMED_ONLY + several}
+    accounts = " Where several accounts carry one name, only one of them is in the table; the leaderboard and the long or short list can show another." if any_several else ""
+    return {"traders": table, "not_found": missing, "note": NAMED_ONLY + accounts + (OTHER if any_other else "")}
 
 
 def market_days(window: str = "7d", key: str | None = None) -> dict[str, Any]:
